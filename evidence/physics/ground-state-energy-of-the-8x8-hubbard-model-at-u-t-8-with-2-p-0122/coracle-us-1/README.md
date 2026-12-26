@@ -10,9 +10,9 @@ for the ground-state energy per site of the single-band Hubbard model on the per
 
 | Quantity | Elementary baseline | Uncertified UHF | This submission (certified) |
 | --- | ---: | ---: | ---: |
-| Lower bound | `-1.58211` | — | **`-1.008`** (`run.py`: `-1.0074875384`) |
+| Lower bound | `-1.58211` | — | **`-1.008`** (`run.py`: `-1.0075036151`) |
 | Upper bound | `-0.05085` | `~ -0.597` | **`-0.6478`** (`run.py`: `-0.6479321655`) |
-| Width $b - a$ | `1.53126` | — | **`0.3602`** (`run.py`: `0.3595553729`) |
+| Width $b - a$ | `1.53126` | — | **`0.3602`** (`run.py`: `0.3595714496`) |
 
 This improves **both** ends simultaneously (`+0.57411` on the lower bound, `-0.59695` on the upper bound, `-0.0508` below the uncertified UHF energy), cutting the certified interval width by **76.5% (4.25x)**. The enclosure strictly brackets the uncertified literature estimate $\varepsilon_0 \approx -0.767$ (arXiv:1701.00054).
 
