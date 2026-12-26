@@ -1504,63 +1504,139 @@ def certify_pqg_lower_bound(Y1_f, Y2_f, Y4_f, Y5_f, Y6_f, add_k, sub_k, d4_perms
 # PART 2: CORRELATED SLATER UPPER BOUND + EXACT INTEGER INTERVAL WICK PROOF
 # ==============================================================================
 
-def compute_uhf_and_alpha(n):
+# Untrusted deterministic UHF + correlation seed (C_up, C_dn, alpha), quantized
+# to signed 32-bit integers at scale 2^28, lzma + base85 encoded (eliminates
+# BLAS eigh degeneracy differences across CPU architectures). These entries are
+# NOT trusted: certify_correlated_slater_ub() below rigorously orthonormalizes
+# C_up, C_dn via exact polar-Neumann enclosure and evaluates the exact Rayleigh
+# quotient via pure-Python fixed-point integer interval Wick cumulants.
+_UHF_SEED_B85 = (
+    "{Wp48S^xk9=GL@E0stWa8~^|S5YJf5;5h#qLR|nxIR9_Z6E*}Q?hkAUFgTD)Xw9nT3Q^1Ts8<}G3b`-"
+    "Jz(6nDPqJ_}YrG0uBX*b8_P$$RjTF`&d}!@%T6+E+;7&m&89is~HZFhUclI`USr{EJC&~kNt<~kQ%Y7B)b^%s>W)P!=wJx?RC0Gv"
+    "*cmbacfhdU=ZEiFBXfmw^Q*5$Cp3b`rdq?!&fvhK;Z|);Nc#zDb>`Kd0CbBdLAyufTFjjh+5i--"
+    "+t$?9h#a7ztLl4V1;lnw1E@TIRAZcNXl4GPqUbtAp%VotvsP0`y4?Ih}IA8w?gYg{&q{(c^eX0feX9!_stMbEbkQ|k*7qDX`>mQu"
+    ")l#4~FI*_-r=t+%5=-"
+    "QHy3hG>ozH@M^6N$QrP>ip%4CoDn;G`m57$2*IwqD8tY9r;XOk3r{_vH{cJr@m67E?`Fy~J~#|J`7{y+!okBRhCa4>^CVX5Bd<Dd"
+    "0yxlpCP{6}kwJ`n?YAGfhKaFVU6iq;!BZq}j@%43jA#xD>z0l*P!|83^}Xa`<iAUq9%)XRCZl#J^xbDW_gY87{3?o5<H$AMH@!1m"
+    "9XBT*p5<rGbe+|I@JO;XNG;tFf()-"
+    "vT@LR{_F;48~tBj6)Yl^;>Un`iJ^(D{%_~g)p5j+*Fr|1jMmb$zr{exWkp2;R<3OxmFBesLQ8No@P4!fNRWJz$r05!okcq53#pro"
+    "EF=lepBJ1MC<~C9LuAQb0@)d0L8TEYcez#dVMgWKf4J4oW>#Kx$4?Z*y~<>1O&K$6`C>~x%I=H0H=`#P+Q*;ysQ0C`%OyxtT!Y5@"
+    "1?q;%mAlk-ME8sPe`v1u#6QcBT&S_B!77!f$FJ<o?q5Qakd-aE}5JWc81l}q5KA^gd(Cle;S!$yFxM1?@K4JG{?8P^D=zrABXMO&"
+    "}#-<^*Eh0&2z&2uX^0`R*lINo$)YH*XGGq#holtGoc|Kg+Fr!iY*?ZyV2Vnzx1A(0)_S-=k~(T-"
+    "eO`N)LoQc^f^P*%uymWVy`op>B=G|Ct166&%&{Y5^+ozYz=pKOa<Xm@%9#^)1nIG)lvDv&UxoRP<Z)?)tt*?5Z`zXbHHo+<JlrZV"
+    "y!mld=va0O#p5zMM1Zz67kj&s!4|5F-"
+    "Oosupp`t#$rUZ?!hOSM>}AsI3xba@NipZ!MIf><!1&BpdtRiJhYD$_i|R|$4E=?Dj@=*clLi7jR-"
+    "pL%l3xB%mSFE4`{mNWMY_sJ|DjM`Y!cih>>1OKX2Q*c2CDVkp`+Fq?gWqD;)>p95x_p!axQ$YEVitCpE)905F&p9oj~LBQ_-"
+    "WhsKd~+GK^?hf-AW6Yn*i@MZDTHRiPZ{oCMjyV(ABv1Fe)l-mq(-"
+    "T^>~#^XiJ9g3x7g6JE%dQ*O3r@vQt!J2%)OsFLVy~&M{tQYV<pi%QWf3o19`vmWmxE0v0&~H&7;ushljeX~&8d2CZMqdITZVTN#f"
+    "I)#T_MxI_!H*@PkH$o5dpD27VgGT(W2m&qLUpbb!or+RY@Fc>vdfxR&1RF$rR|x9w~uIk!~L8swuyMOy))GsgIA1`S+YnP55!43s"
+    "J+$t=Kl7oPnR)JEf$Wh5)8<G_1nJ~EK+WXW3T4a5lBgRGQ{AkYIU7f1+u)FUfVRfNO+Hx{Gu($Y&xrY+fyvtVTPPCb#a=M3?L-"
+    "<W#^RmX>a6Ac;%#}*#0<S{21b}@<E-i8+uDo-"
+    "!RI${$&>`Kqy+(FQCK@<OZ7%TmV(tldwY|#>iC7RPe5dn720*XI`A5vDyKNs6SVt)8tD<`24g&MZm92w%(8&H2Vt}lU-"
+    "?Z_76XXPtum}L1mKU&KCH53s06Z^EPmVb|Vrj%g~sju924>jpqe{-"
+    "BjQD_UwHOfLmH2a!J0z_^H_Irj<t_3YKk!@jww(;c39wfxy>9;?`$067J8)gzd`KyepY7@DTpMo&W$M?qtg(Sv@$*oW?J5_JEy^B"
+    "#_FsHB-;U>jHx(8>VL)m$$AZ@b@8&Sl>Kwd|;L1S5cOqW@37%ryPT-+<m*^zm*QWEdAyJsR1{X{~Rr-VVSYLv6yz_byiI`&>k<~="
+    "tSA)Jy!vJYd<~guAIz}gKWpx-*U<m&0pS%ye>2~5<V0UI47~gOCvR2sBg!0{-"
+    "En{wcfv;lGpb=DACv#MAEVa!j;dbqg$L~o!~G=#i2Q#mh9~FtzlFxpxw}OcPxmo>;1Lc>2*#f%ggc^&h~a(0DnW}O5m4+nqP)5v7"
+    "m%QL~h3TtUe&?Yu;0!Oq#>n{J8idgGZabocT?J5RJ%mhABdj7oNLP%(b^KHL<(VYh~b1+gIEIk>*;Yh)?*r4RLX~yY5DPEfvbcc)"
+    "(dO``D7$-3PQJRLt;vH7KB9Fxy2K<V}(e-x6{aW6*dWt>@Up?=K8la2)6?`iCF=Df&=zy3;I9;?l^)`OB=Sx`cL95UG>)`|FR-bA"
+    "?Pf_4eu;rh?jtk{FE})l8%u8Tow2&{@K1_^JoZ(+lM!_AIMSfm^PQ&yPoW1*(o}$J17!An`l}AF-"
+    "&KA2{%`vS{r@<u?olMT9boxrgU#wGPEx4n2^vx6F<=hjh;mFS5qFX1$XNOcLTz)4i?;qi=UT=<n|CV-"
+    "8bCtR>s$=|+CP6nbMX04*&)#}tsBtfc!qJ~f#cUCg8e&KB*kL+F4R1&D5TJ?B`Ki42U~t+}6t!u^g*D&b<4y4V&gB6}*LE`HJ9Iv"
+    "Xj-HjI`{-"
+    "{yCQ$F|j(AQX5j!gL2bRu7l6d^xn%=Qhs+P~fYuATAmNHU@gml^ftdLkJhRLVyDNMULZW`L9zF<ie6GL(Vgza$A<=yaEPf*A(r!m"
+    "4iOfKhD*NTTj_r0DW6B)uo)5jVaee5h{3e|I#pPhh+i&n;2O@WU^wp{}h(o%}T0}F)nxfiq%h|Bj*ahVts>`h9|^^==Dp|W}0`Ke"
+    "NtL<ZndSC^o<G-"
+    "DttZ^<AZc}S))JNZ)XTiMrkE=H*A&;Zd_~BMD=UEks`Ndq}BC+ga$zoxbq^;9W|{<76nJ=lGli?m`=^me?xZe0sT|+ov1Ei@X2U{"
+    "Y(<U8$^&%*$sMEyEv*!gc9Yn~=n;flSebjgIXSpB#<H3tMZnwxJ0L9)xdw8$hO(+5s(wM=(>dKB$v@+&-"
+    "sLZiAAw1_Th0hYR3&h5d2*n{3@_>%%}Q&FN$SW_SI*7JE+ZiPP(bigoMg|FR+3c&PP_`GASW{kgqeV*@08oiw>yPA<5${}D1xkoi"
+    "}Km|U&|`L$GYjBnbC`_3z<ObwpbI6Mw)}D89vzVTSr5a@%_}KDR@Z!ARL(`K2-"
+    "Jy$x2nz_=9k}Ho|KN_I<5CY4|LJ0;bpfvvROGj@3FZ2Thhitjg_QkKphJ^Y}AvLZ)R=ygS~1cc8Fxi4wQH75hv|RQ}dlbH5$fi>8"
+    "+~PEI2=LYx4RNjP`{xu*{Qh(9F+f=-"
+    "lc`rbljqQM|xfN=Q|Q(s_mu}hQaJihLo0)UJVxGF2|(fdF~4BOt+1{ISaZ9UHlhW8;mgYW?rs}!VvoHdHYV*7bgrE{jl#T5?5=S+"
+    "u=>%rs{RQU&1qPiLg3$6ToT%{CVC+^MyxfcCN23A<tL7_7KwWQuvSA98qI-"
+    "0xi?LLBSFeeC%)RBB#U1;nY)<I092>&Oq#Hu))=_!s$<q9-"
+    "j2hMMrZTTyi`|SJD9jBEllwP)aSMZ9YCMub>#9PmXo%ub>9YTEsi5CMRt=H-I*SuZ`WCk3EX-"
+    "11mT>t8c0_D6pt)DP4A9C^IXzmJ)?7Y21!rn-JD5oz_jtXL|J`BzB3?F*@WAE!xZT@pKf;{Y_Df;MJ4h<s*O;K1-"
+    "{DFkntO2YO(^VfD5Ul`QWI&%CWs0`af1^(m#7ECtfK~^K2XCwZL%noFYOOk63iYzlp=Ewu1T8WN2Q~m?tEwO_YUlebHrDBX+pC(h"
+    "LmVUia1oV;tzVfhSuC7AohIjcxH*6!HNL(T9Z8dSm&b|Y!3hA8%j@yqV{w9Nd4%+a@G~E=URzKPbAVVKa`Xeea|S^kBgpe_{km8y"
+    "pYvkP?-@0~F3To<%|jCHi87|6R!(ul$(!j90sgsp_B2vS2jGk^wChxshxPI`1VHJy;POOme8A2rR}dGun~>X=C%G1<-"
+    "?S+<D+EJeV^-OZBif;v-"
+    "%p|H)TNJcM77fVA>j(cx1!p!*$j6j7x$*K=x9Arfbm<zkagE07qlpYsG*6J?lxG68b}HSok}Opp5l&Sl7^018Q0Al@?ArGlDrv`#"
+    ")W-3)4f)WFw$%W_+yVG*<Mw`l&%xgSWn;c^=?4vPTAn_N#(8uuu@-"
+    "@+B`g9Q=a8eOvLyzSsiBhxuaFVO>y|GR<LaTg}|47nKJ&{$te7#5BfsXUM=QhMiLjx;mLjKs;h8AMlQvbpBD#C2Is|JY1Li@fB?%"
+    "=;oQ>|Rmmt8-"
+    "24j+0~cf1V_!1=IgQx=h&zr2Aijy6(F{MX>~QEzfu0$2l0uo$BBJ%#Q_!zUMe=Idr_R1}wM3mJzwA{M8WZKt!jza;c4|IxCNb#Yk"
+    ">UV=bYw2@8VoNzq9d)_CRvg<W-"
+    "%>%xzGnM=d1yu6wFJtHQnWJ8HrhLi|L0<U#UAIj8UL`^}PLUuUE%9zIV5>!JBL*rRn?Nqs}7+*YXkmSn!K|Ed~QJIIkxPpvoeuc*"
+    "+jK1ZH*j47vt;sT+1;sYQojDcHZS*A1(38c$m$tE+hwlfKvje8r?XGrP7~$=lsC2<Ck|Dk%K$WX42>WpDVP6P|Afg-nUDS<NdRV#"
+    "3mcl-"
+    "+{q0x4}87T1rgypUx`1?^o717v6)Ri2;>{zuyY`Z$g&m;8N#DL~#h)?bTF>Wv%EV%^M{zSIT6y}2!Kg;wPk!Cuwb7=;2$NR$OIAt"
+    "QoJ_WuYci_3-#HnKII@IDWv|F#hd3NZOl;y<i5g@t<gV1$DPCx$&JOhroC%gqjm)Cs_8$>K0D7u}P-"
+    "Z~#c!Q|&~`)@DQJeRtitH84NPWEIFFz3Q;lICOQS5(N9cfYom)TJ&kJ&jjqE*gzgp!h!v!erfC){o!2*(nzguj$Kl)9U&@J#ShRT"
+    "N;T4*4*b3WynBDeFYno>*tkM#U{%b%nxcEQORzvNxq-APj<Pe*)r3#*P@!hbyN1<MOom?k^drK!j8tEJFAT0B;}rwB&Cx_}`Rr1H"
+    "R63%T^;CwwXQ$SEp6#n5=n*N3!a`r+F_)u<f<OaMI9c7X$iuJ<ByY|+@kRZ^<_vVU+9zK=Oln?z>_*n3CFhWOLKOGje2T62gSHc2"
+    "G%{osZiYJ^7=2tajm6Pk=}!WHH*z%HSe7E;b6(Y_?$QppJplTnn^2xUB>gyF@vAM(>AJ?UD*rJSkXmFPH;uw0`zA^m9ux$S<sM!k"
+    "Qk#3S#@c;}Fm9-At7Z|(lqqd3Snk=fYa^Du`tn8LcBHeL0S-"
+    "~wD$)VLX8iq<*)+(DKXRPYW7c5e<`<}XRgEg&n%y*Ey!O6Y7rq4v#gNoUpBeRoJnyhktNw`ke#)Mb>UU+aB1@vq0)M3H-"
+    "jE(|aNE^j`0OAPLF=bIT?OY(v_nxP3-"
+    "P5rDQ#rME|!+{L=^tDh)&MP&|kAi*vnpKjWEL+dEhusR!hkH{Afl?yL{A+!FW5ln8cpw5LShIpSz{*e{;eO)znZ4pkcT}FX+5*H&"
+    "fG~Wvu{tX)UOGz`Xc}x|5xo-ZQwxU>I^|k%KH2Q%>h;>Kvxhr2sCm1Hw$p_WG-"
+    "1%eSg^1@(>^X%Vb+e|pg9rWt(^(eY1CbovXxB23iJR`SmXLMYE@lkD0It#HyXwcX{`%4(ZWK?93m!Y$YT1dc*RQm)yQQ(UkQ5V`h"
+    "-ZX{0UVb6@Gg~T$P>zQqgF~uOj8CZTMXW^EpTxzDbqdIm7GHXAXS|SKV^Hrj60uQRw$1J*G*~k_!wTu^{3akyagL*Fhk&!j={Ul}"
+    "`h2a;@h~Om~{3_-"
+    "f31^FZ_`S<$x%_92%V!OC|Le{kp!{>b>FX!?k$K?Da&Qw!wj_D+TeS0231i$NPlF%X3Tu?Ch66nrI!O&ykyHzK+)@loLw{~%0pBX"
+    "LoXJK%RK^)*`yL)udnw?D&2|%Lr{MQw59D@*tz#H5ONFZ*xYffJk3wG+j*|=xLYZ%bEH%tQRKN1L+jdB{9BIAo0FR9;Gsmq~BM1>"
+    "Ci%|Bb3I~`Gp@Fi=_*D4I&@W{=AN`~qeiXr0PW&7A0G%m&P15@uTFE=xnLWRVzyJbIiu37RS1Lrj=c7VwlEIb>+tj9hCm#btm2T*"
+    "%VVX9|7KU$>;|BDap51W99ESS{ts8cjpJsst;G_MWt#4rq$$m%?GTOYd=!7dCVHd#xx0Ednx1IoZ)dejey`X835%4qquJ{K^XRea"
+    "};djzw#8H8<c}Y>}y<g8l{1g46!BA|eYCaNy7&o^%9Fh3K!||TM8Kr^&hD*Xkx%kJKqdR*<lXFGs%>DN_5Bl78UX*6}zs=0`GUE0"
+    "9H83rmafPoU&#Xmm@c(iZqs#h=#l|xz$kASB{5-4Sr@tAPqTGhjg@KTLg|53|^PuJHWb?-"
+    "_Wq(RUIwKy$i+}3XdM>?C@N|woRUCwRab<uXGdAKLq7Wp~x`6F}@a6MJRgsFM9P8&B{;UO+nIxeZXcOQVaA6;m7aeO!3A0&dsEes"
+    "1q^gD!9bU@v_&btLF<tVCz&6KUPAB-;<cK`rrekV-9HNe~wo~tLR(wu}vAcaWs!gc&^`Nv`6Tc#e9jUAqSQ^lmuY#~*>?uSm-"
+    "n7IXHMA#YNKuxQnWpJf>$)gpT@@<l<1Xov*VP|N!U*Vce4$!bl#dJ)7?ih-rA|ArMhY1^R~|2b9`Glii`w$omGBPB=)L<_`ju8*u"
+    "hAzsCvIkDa@&D#&!3Yq1hf>mVI*9>@yBh+Exn3Vp1*&{7^<;x3iLX1(@Lp4?DlC~y(u$>++H$L>iM@HmxqpXBhkV_ht`mgRs7S3>"
+    "mkBcXOc-k;kK-qk|fYf?2G;A5x!x_1GBSdd``rh!^)qzQV#E!Y$EC_(q;d%U3TwJ9#tr>JC@Yjk$aAUIFlTyS(5YZ=Eko-HYfx~@"
+    "O3|S5sbdSq;Z$i_|@t5AL$W|Cf;YY5=rog=*7#I@lmrT^xt(-$RHCd$y-"
+    "JF)$N3g$1b;Ccml84WI^D&C0VjF$~s*go{|>lD+Bv4i|?})dK&AQ0@$=^L))8NK1O8sHR?l1s~|k&4|&I*hvrrlp(e`aa+pY^PqT"
+    "wP&0dc98yMi!?jqabW#9bbI3*N!=`3an<cK}~42s7)@|H%7wolcRw5!B9fobOi=!GbE?})?QRYzwH>`o4kM0o!X)-"
+    "=gvjJWlT<R^}v9v`o`;^;or^;)om+^+T#9^2ATGRS#Fl;JT_G5KA&NhKY;slgFIil;DDZUPNf^4j(EyTLfamZWW?qFo%}()YqI^1"
+    "(hX35yqWfYy`UAYUXYSzd%%Ze-UTRl@?;&R83spWXq2c7VI>%63IE9u>7cW%2T*@Zjz&zaNrCJ>&bt`riu}j9B<RYAae`ucp!`Hf"
+    "Hq^#9kZBV4E8XLJ0C<sW3~MAu{T^X6OcsBw1mT@vj%XcEyYL#i5!-ptq%f@-"
+    "aChFVMFik135x4G)Du1U#@*L2e%u3spJ`4pJ}4g{){mH=&PzTCuSVdCv8Ixq}5&9*I3kbvFFuy1UbBAH&fXDX`ZLu}|tN$qoPa(;"
+    "kvFTjy2eK*uaclK{D64fYh}@OQFy;N?fi7rT7*d9kmEApR`ra?H6)s{LypMX_^LdK-Brw!R(Gu+^r}9T#oC5I!N7{y)!qc2of}d%"
+    "XuG=bBbunKuMLJm*HLKr~~a+@3|)?#6tpd`P1wIx2pt{X2pV8Rb#{pdALSMgDCja(;58J3+JjQg36-"
+    "lbYvbGA|?Gt*)C>G~%^4C%_SZwVkL-!{1#PCU^s9{<Eak$M#ExL-sN*rbFaDl_uy;7^<O?_Dl<+j87W{R}nXs;^febDla|6wbUY("
+    "vK=%#xg+LIb(k4Bef@ITtzY+f&8h~|r)z#+IK6lzA6iTtS6oC0t~e|8W0JFU`RDszepkQjV6ZgvZh#SC7;v3{&sW7MW0aK^YQz%}"
+    "C#jFgUaN->M~mDiwu~;HyFsG4_Jhb#|AA5ZphdCOXLryO<Z#>eq{>DRmq-@GjG(-"
+    "1Gr_O1mQ~4=#i3S{=E<aBjK@UM+1^cQf8I4>@kZvfM5wy@kYWv`#J(1m=YHbNBwffCvl}T3g3#?7PbF@d%lT?wjr{x^zQCt|GLvj"
+    "+vz$W9e)2cWgK&tvwK0U-jlCq?trVskVxNrX0x4&NwE}Va&$c@i5i2oXCLCwnf$9n1v6eQ6jbwWz-"
+    "<kuB(8eAi$8N=c2viAg2lvSj8bMt>r@3bGAX#91(}LN*#@tYqY4FJ(MTL8_B?N?e-"
+    "{v0U0#3*hAN8^0{s0~c1TN`O5CHY+8s$K}vE@Up3cizwqBQF0okaZ>1Yc%S^bNg`!j*dk@)#i;io&ImpteSOVOzXs4IJ3l(5!7sq"
+    "Jnf5*9p^-);2aO2Wo&$&Z{H-Qrr*R8aoh*;qG8};b$g+i2FK|VH-"
+    "`42TQ<y@VYT4Bh;zLn1XW9(b&Noo!>XQac;sp4xAzmt36!VARi7(QM%(IQ>n#f_%>k5r(u8ejt`)3O^IW+bG0)L1Hnoqmk91NYk_"
+    "iB(`yO(R4>Z`mb3#w!&f`$3|3#r$<Wu)q|HxAne%(-"
+    "!=T*HCW!|LlzzE5sPVQq8R{V7JcsuUI9TP}?yf{ixjPwy{S)*(p7jhX!#>lR5tTS2$3n22JFWbHFh%zJ(sBbrW?w#3cLl>YGU05z"
+    "+#hg|Q>v`0fr%)El;q4b%P!pU&s6pvM^do0;*X|ei0P}7-"
+    "AXZm4w$GBAVfAfXR^7K{IRYP{<gy!@Kg)9qH_U*2g8Z$fo=fK0E6XQ*xP>`BaJ(g>h9jg@HRuHj7k^6Cl3%PVp?jevrDlrh&*<T*"
+    "IeHipJ4(?3Nb?>(3o>yp++R1^QCFhI|c2tc}5QM2IAFIR@s=4kF8$5;idL*SN5&|4As$Ye?prAG?-"
+    "bssHc#}uwf*JwJ}$BZ{l&@$%Kg*FVb}`ABbA6VoPF>2ad6sd>{E9v=zjWltwJx>Hq)$6*%()h{6RQ00G`MfN}r;q3$eyvBYQl0ss"
+    "I200dcD"
+)
+
+
+def load_embedded_uhf_seed(n):
+    """Decode untrusted deterministic (C_up, C_dn, alpha) from _UHF_SEED_B85."""
+    import base64
+    import lzma
     import numpy as np
-    xs = np.array([i // L for i in range(n)])
-    ys = np.array([i % L for i in range(n)])
-    stag = (-1.0) ** (xs + ys)
-    T = np.zeros((n, n))
-    for x in range(L):
-        for y in range(L):
-            i = x * L + y
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                T[i, ((x + dx) % L) * L + ((y + dy) % L)] = -1.0
-
-    U_hf = 6.8
-    nu = 0.4375 + 0.4 * stag
-    nd = 0.4375 - 0.4 * stag
-    with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
-        for _ in range(300):
-            _, Vu = np.linalg.eigh(T + np.diag(U_hf * nd))
-            _, Vd = np.linalg.eigh(T + np.diag(U_hf * nu))
-            cu, cd = Vu[:, :NUP], Vd[:, :NUP]
-            nun, ndn = np.sum(cu ** 2, axis=1), np.sum(cd ** 2, axis=1)
-            if max(float(np.max(np.abs(nun - nu))), float(np.max(np.abs(ndn - nd)))) < 1e-11:
-                break
-            nu, nd = 0.6 * nu + 0.4 * nun, 0.6 * nd + 0.4 * ndn
-
-        Pu, Pd = cu @ cu.T, cd @ cd.T
-        Qu, Qd = np.eye(n) - Pu, np.eye(n) - Pd
-        nu_v, nd_v = np.diag(Pu), np.diag(Pd)
-        e0 = float(np.sum(T * (Pu + Pd)) + U_INT * np.sum(nu_v * nd_v))
-        Cum, Cdm = Pu * Qu, Pd * Qd
-        C_mat = 0.5 * (Cum * Cdm + (Cum * Cdm).T)
-        Fu, Fd = T + np.diag(U_INT * nd_v), T + np.diag(U_INT * nu_v)
-        M_F = (Cdm * ((Qu @ Fu @ Qu) * Pu - (Pu @ Fu @ Pu) * Qu)
-               + Cum * ((Qd @ Fd @ Qd) * Pd - (Pd @ Fd @ Pd) * Qd))
-        c3u = Pu[:, :, None] * Qu[None, :, :] * Qu.T[:, None, :] - Qu[:, :, None] * Pu[None, :, :] * Pu.T[:, None, :]
-        c3d = Pd[:, :, None] * Qd[None, :, :] * Qd.T[:, None, :] - Qd[:, :, None] * Pd[None, :, :] * Pd.T[:, None, :]
-        M_W = U_INT * np.sum(c3u * c3d, axis=2)
-        M_H = 0.5 * ((M_F + M_W) + (M_F + M_W).T)
-        ones = np.ones(n)
-        var = float(ones @ C_mat @ ones)
-        diff = float(ones @ M_H @ ones) / var
-        e_cur = (e0 + 0.5 * (diff - math.sqrt(diff * diff + 4.0 * U_INT * U_INT * var))) / n
-        alpha = ones.copy()
-        for _ in range(30):
-            delta = e0 - e_cur * n
-            alpha = np.linalg.solve(M_H + delta * C_mat + 1e-12 * np.eye(n), U_INT * (C_mat @ ones))
-            v = float(alpha @ C_mat @ alpha)
-            g = U_INT * float(alpha @ C_mat @ ones)
-            d = float(alpha @ M_H @ alpha) / v
-            e_new = (e0 + 0.5 * (d - math.sqrt(d * d + 4.0 * g * g / v))) / n
-            if abs(e_new - e_cur) < 1e-12:
-                break
-            e_cur = e_new
-        g = U_INT * float(alpha @ C_mat @ ones)
-        beta = (e_cur * n - e0) / g
-        alpha_scaled = alpha * beta
-    return cu, cd, alpha_scaled
+    raw = lzma.decompress(base64.b85decode("".join(_UHF_SEED_B85).encode("ascii")))
+    arr = np.frombuffer(raw, dtype="<i4").astype(np.float64) / float(1 << 28)
+    m = n * NUP
+    assert arr.size == 2 * m + n
+    cu = arr[:m].reshape(n, NUP).copy()
+    cd = arr[m : 2 * m].reshape(n, NUP).copy()
+    alpha = arr[2 * m :].copy()
+    return cu, cd, alpha
 
 
 def certify_correlated_slater_ub(cu_f, cd_f, alpha_f):
@@ -1897,7 +1973,7 @@ def main():
     try:
         n, eps, add_k, sub_k, d4_perms, reps, q_to_rep = make_lattice(L)
         # Upper bound (fast, ~1.5 s)
-        cu_f, cd_f, alpha_f = compute_uhf_and_alpha(n)
+        cu_f, cd_f, alpha_f = load_embedded_uhf_seed(n)
         ub_frac = certify_correlated_slater_ub(cu_f, cd_f, alpha_f)
         # Lower bound (untrusted embedded spectral candidates + exact integer Cholesky ~2 s)
         Y1_f, Y2_f, Y4_f, Y5_f, Y6_f = load_embedded_dual_candidates(n, reps)
